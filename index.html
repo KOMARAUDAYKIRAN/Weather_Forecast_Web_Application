@@ -1,27 +1,44 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Weather Forecast App</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <div class="container">
-    <h1>🌦️ Weather Forecast App</h1>
-
-    <div class="search-box">
-      <input type="text" id="city" placeholder="Enter city name" />
-      <button onclick="getWeather()">Search</button>
-    </div>
-
-    <div id="loader" class="loader hidden"></div>
-
-    <div id="weatherResult" class="weather-card"></div>
-
-    <div id="forecast" class="forecast-container"></div>
-  </div>
-
-  <script src="script.js"></script>
-</body>
-</html>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Weather forecast · Uday Kiran</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(92%,1050px);background:#f1f5fa;color:#122744;font:16px/1.55 system-ui,sans-serif}header,footer,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}header,footer{padding:22px 0;font-weight:650;font-size:14px}header{border-bottom:1px solid #ccd7e8}a{color:#194caa;text-underline-offset:4px}h1{font-size:clamp(32px,5vw,58px);letter-spacing:-.05em;line-height:1.1;margin:46px 0 14px}h2{margin:0 0 12px;letter-spacing:-.035em}p{margin:8px 0 18px;color:#415570}.lead{max-width:740px;font-size:18px;margin-bottom:28px}section,article{background:white;border:1px solid #dce4ef;border-radius:18px;padding:clamp(15px,3vw,30px);margin-bottom:16px;overflow:auto}button,input,select,textarea{font:inherit;border-radius:9px;padding:10px 15px;border:1px solid #b3c4db;max-width:100%;min-width:0}input,textarea{flex:1}button{background:#204ec3;color:white;font-weight:600;cursor:pointer;border:0}button:hover{background:#17398a}button:disabled{background:#647795;cursor:default}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:13px 10px;border-bottom:1px solid #dde6f4}th{color:#405b78;background:#f2f6fa}small{color:#536985}strong.big{font-size:34px;display:block}footer{margin-top:20px;border-top:1px solid #ccd7e8}form{display:flex;gap:10px;flex-wrap:wrap}output{display:block;margin:10px 0}label{font-weight:600}button:focus-visible,a:focus-visible{outline:3px solid #e99436} [hidden]{display:none!important}#now{background:#142f5b;color:white}#now strong{font-size:clamp(26px,4vw,44px)}#now p{color:#e1efff}.grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.grid article{padding:19px}</style>
+<header><a href="https://komaraudaykiran.github.io/portfolio/">Uday Kiran Komara</a><a href="https://github.com/KOMARAUDAYKIRAN/Weather_Forecast_Web_Application">View repository</a></header>
+<main><h1>Weather forecast</h1><p class="lead">Search a city for current conditions and a five-day outlook. All times are local to the selected city.</p><section><form id="form"><input id="city" aria-label="City name" placeholder="Enter city name" value="Visakhapatnam" required maxlength="100"><button>Search</button></form><output id="message" aria-live="polite"></output><select id="cities" aria-label="Matching cities" hidden></select></section><section id="now" hidden></section><div id="days" class="grid"></div><a href="https://open-meteo.com/">Weather data by Open-Meteo</a> · <a href="https://www.geonames.org/">Locations by GeoNames</a></main><footer><a href="https://komaraudaykiran.github.io/portfolio/#projects">More projects</a><a href="https://github.com/KOMARAUDAYKIRAN/Weather_Forecast_Web_Application/blob/main/index.html">Demo source</a></footer><script>const $=id=>document.getElementById(id);
+let results=[],serial=0
+const conditions=n=>n===0?'☀ Clear':n<=3?'⛅ Cloudy':n<=48?'🌫 Fog':n<=57?'🌦 Drizzle':n<=67?'🌧 Rain':n<=77?'❄ Snow':n<=82?'🌦 Showers':n<=86?'❄ Snow showers':'⛈ Thunderstorms'
+async function get(url){
+ const r=await fetch(url,{signal:AbortSignal.timeout(14000)})
+ if(!r.ok)throw Error('Weather provider unavailable.')
+ return r.json()
+}
+function clear(){ $('days').replaceChildren();$('now').hidden=true }
+function fail(){clear();$('message').textContent='Could not reach the weather service. Check your connection and search again.'}
+const place=x=>[x.name,x.admin1,x.country].filter(Boolean).join(', ')
+async function forecast(){
+ const id=++serial, x=results[+$('cities').value];if(!x)return
+ clear();$('message').textContent='Loading forecast…'
+ try{
+ let data=await get('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:x.latitude,longitude:x.longitude,timezone:'auto',forecast_days:5,current:'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m',daily:'weather_code,temperature_2m_max,temperature_2m_min'}))
+ if(id!==serial)return
+ const c=data.current,d=data.daily
+ $('message').textContent='Updated '+c.time.replace('T',' ')+' · '+data.timezone
+ $('now').hidden=false;$('now').replaceChildren()
+ function add(el,tag,value){let n=document.createElement(tag);n.textContent=value;el.append(n)}
+ add($('now'),'h2',place(x));add($('now'),'strong',Math.round(c.temperature_2m)+'°C  '+conditions(c.weather_code));add($('now'),'p','Humidity '+c.relative_humidity_2m+'% · Wind '+c.wind_speed_10m+' km/h')
+ document.body.style.background=c.weather_code<=1?'#fff7e2':c.weather_code<=48?'#ecf4fa':'#e1e9f4'
+ d.time.forEach((day,j)=>{let card=document.createElement('article');add(card,'small',new Date(day+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}));add(card,'p',conditions(d.weather_code[j]));add(card,'b',Math.round(d.temperature_2m_max[j])+'° / '+Math.round(d.temperature_2m_min[j])+'°');$('days').append(card)})
+ }catch{if(id===serial)fail()}
+}
+async function search(){
+ let id=++serial,name=$('city').value.trim()
+ clear();$('cities').hidden=true;$('cities').replaceChildren()
+ if(name.length<2){$('message').textContent='Enter at least two letters.';return}
+ $('message').textContent='Looking up city…'
+ try{let response=await get('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(name)+'&count=6&language=en&format=json')
+ if(id!==serial)return
+ results=response.results||[]
+ if(!results.length){$('message').textContent='No city found. Check the spelling and try again.';return}
+ results.forEach((x,i)=>$('cities').add(new Option(place(x),i)))
+ $('cities').hidden=results.length<2;await forecast()
+ }catch{if(id===serial)fail()}
+}
+$('form').onsubmit=e=>{e.preventDefault();search()};$('cities').onchange=forecast;search()</script></html>
